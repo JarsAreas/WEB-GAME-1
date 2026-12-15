@@ -1,0 +1,328 @@
+/* =========================================================
+   Style Proyektor 16:9 — Game 1: Nusantara Matrix
+   Tema: Clean Dark Navy & Warm Metallic Gold (60fps Smooth)
+   ========================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Mono:wght@700&display=swap');
+
+:root {
+  --navy-deepest: #030816;
+  --navy-base: #060f26;
+  --navy-card: #091533;
+  --navy-elevated: #0e1e45;
+  --gold-light: #f6e08d;
+  --gold-main: #dfb24c;
+  --gold-deep: #b88728;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 50% 0%, #162447 0%, #071026 48%, #030816 100%);
+  color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+.font-display {
+  font-family: 'Cinzel', serif;
+}
+
+.font-clock {
+  font-family: 'Space Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tipografi Emas Metalik Clean */
+.gold-hero-text {
+  background: linear-gradient(180deg, #f8e596 0%, #dfb24c 52%, #b98929 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 8px 28px rgba(223, 178, 76, 0.22));
+}
+
+@keyframes goldShimmerFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.gold-shimmer-text {
+  background: linear-gradient(110deg, #c99832 0%, #f8e596 28%, #dfb24c 50%, #fff1b8 72%, #b98929 100%);
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: goldShimmerFlow 7s ease-in-out infinite;
+}
+
+.gold-clock-text {
+  background: linear-gradient(180deg, #f5df8c 0%, #deb049 60%, #c69532 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Cahaya Ambient Lembut */
+.navy-ambient-glow {
+  position: fixed;
+  top: -18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 75vw;
+  height: 55vh;
+  background: radial-gradient(circle, rgba(223, 178, 76, 0.11) 0%, rgba(14, 30, 69, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* =========================================================
+   1. ANIMASI LOOP HALUS — STANDBY & FASE PERSIAPAN
+   ========================================================= */
+
+@keyframes standbyFloatLoop {
+  0%, 100% { transform: translate3d(0, 0px, 0) scale(1); }
+  50% { transform: translate3d(0, -8px, 0) scale(1.015); }
+}
+
+@keyframes prepSilkyLoop {
+  0%, 100% { transform: translate3d(0, 2px, 0) scale(0.992); }
+  50% { transform: translate3d(0, -10px, 0) scale(1.022); }
+}
+
+@keyframes auraBreathLoop {
+  0%, 100% {
+    opacity: 0.28;
+    transform: translate3d(0, 0, 0) scale(0.92);
+  }
+  50% {
+    opacity: 0.68;
+    transform: translate3d(0, 0, 0) scale(1.12);
+  }
+}
+
+@keyframes subtitleBreathLoop {
+  0%, 100% {
+    opacity: 0.78;
+    letter-spacing: 0.42em;
+  }
+  50% {
+    opacity: 1;
+    letter-spacing: 0.48em;
+  }
+}
+
+.animate-standby-loop {
+  will-change: transform;
+  animation: standbyFloatLoop 5.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-standby-subtitle {
+  animation: subtitleBreathLoop 5.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-prep-loop {
+  will-change: transform;
+  animation: prepSilkyLoop 5.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-aura-loop {
+  will-change: transform, opacity;
+  animation: auraBreathLoop 5.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* =========================================================
+   2. KARTU MATRIKS 5x2 (3D FLIP TERBUKA & TERTUTUP)
+   ========================================================= */
+
+@keyframes dealMatrixCard {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.matrix-card-slot {
+  perspective: 1400px;
+  will-change: transform, opacity;
+  animation: dealMatrixCard 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.matrix-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.matrix-card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.matrix-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 1.15rem;
+  overflow: hidden;
+}
+
+/* Sisi Tertutup (Back of Card) */
+.matrix-card-closed {
+  background: linear-gradient(155deg, #0f214d 0%, #07122b 100%);
+  border: 1.5px solid rgba(223, 178, 76, 0.42);
+  box-shadow: 0 14px 32px rgba(2, 6, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Sisi Terbuka (Front Information Card) */
+.matrix-card-open {
+  transform: rotateY(180deg);
+  background: linear-gradient(165deg, #0e1f47 0%, #071129 100%);
+  border: 1.5px solid rgba(246, 224, 141, 0.55);
+  box-shadow: 0 16px 36px rgba(2, 6, 18, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.matrix-card-text {
+  font-size: clamp(0.84rem, 1.14vw, 1.14rem);
+  line-height: 1.38;
+}
+
+/* =========================================================
+   3. PANEL UTAMA, MODAL HASIL & LEADERBOARD
+   ========================================================= */
+
+.navy-panel {
+  background: linear-gradient(180deg, #0b1838 0%, #060f26 100%);
+  border: 1px solid rgba(223, 178, 76, 0.26);
+  box-shadow: 0 24px 60px rgba(2, 6, 18, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.result-modal-backdrop {
+  background: rgba(2, 6, 18, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.result-modal-correct {
+  background: linear-gradient(180deg, rgba(4, 47, 37, 0.96) 0%, rgba(2, 31, 24, 0.98) 100%);
+  border: 2px solid #10b981;
+  box-shadow:
+    0 0 65px rgba(16, 185, 129, 0.36),
+    0 25px 60px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(167, 243, 208, 0.25);
+}
+
+.result-modal-wrong {
+  background: linear-gradient(180deg, rgba(54, 10, 22, 0.96) 0%, rgba(33, 5, 13, 0.98) 100%);
+  border: 2px solid #f43f5e;
+  box-shadow:
+    0 0 65px rgba(244, 63, 94, 0.36),
+    0 25px 60px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(254, 205, 211, 0.22);
+}
+
+@keyframes resultModalPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-result-modal {
+  will-change: transform, opacity;
+  animation: resultModalPop 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Kartu Tim Leaderboard Bawah */
+.team-card-clean {
+  background: linear-gradient(180deg, #0a1634 0%, #060e22 100%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.team-card-active {
+  background: linear-gradient(135deg, rgba(223, 178, 76, 0.18), #0a1634);
+  border: 1.5px solid #dfb24c;
+  box-shadow: 0 0 28px rgba(223, 178, 76, 0.22);
+  transform: translateY(-3px);
+}
+
+/* Diagram Batang Rekap Skor */
+.score-bar-track {
+  background: rgba(4, 10, 24, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.score-bar-fill-leader {
+  background: linear-gradient(180deg, #f8e596 0%, #dfb24c 55%, #9e721b 100%);
+  box-shadow: 0 0 32px rgba(223, 178, 76, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: height 1.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.score-bar-fill-normal {
+  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #172e6e 100%);
+  box-shadow: 0 0 24px rgba(59, 130, 246, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: height 1.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Transisi Masuk & Hitung Mundur */
+@keyframes smoothEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-reveal {
+  animation: smoothEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-countdown-pop {
+  animation: countdownPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pulseDanger {
+  0%, 100% { color: #f87171; }
+  50% { color: #fecaca; }
+}
+
+.timer-critical {
+  animation: pulseDanger 0.85s infinite;
+}

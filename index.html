@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Operator Remote — Nusantara Matrix</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./config.js"></script>
+</head>
+<body class="bg-[#040a18] text-slate-100 min-h-screen font-sans pb-16">
+
+  <!-- =========================================================
+       1. LAYAR KUNCI PIN OPERATOR (2026)
+       ========================================================= -->
+  <div id="pinLockScreen" class="fixed inset-0 z-50 bg-[#040a18] flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-sm bg-[#091533] border border-amber-400/25 rounded-3xl p-7 shadow-2xl text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-[#dfb24c] text-[#040a18] font-black text-2xl flex items-center justify-center mb-4 shadow-lg">
+        🔐
+      </div>
+      <div class="text-xs uppercase tracking-widest text-[#dfb24c] font-bold">Critical Champions S1 • Semifinal</div>
+      <h1 class="text-2xl font-black text-white mt-1 mb-2">Panel Operator</h1>
+      <p class="text-slate-400 text-sm mb-6">Masukkan PIN akses panitia untuk mengendalikan Game 1: Nusantara Matrix.</p>
+
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••"
+        class="w-full text-center text-3xl tracking-[0.5em] font-mono font-bold bg-[#040a18] border border-slate-700 focus:border-[#dfb24c] rounded-2xl py-3.5 text-white outline-none mb-3"
+        onkeydown="if(event.key==='Enter') verifyPin()" />
+
+      <div id="pinError" class="text-rose-400 text-xs font-semibold h-4 mb-3"></div>
+
+      <button onclick="verifyPin()" class="w-full py-3.5 rounded-2xl bg-[#dfb24c] hover:bg-[#f0c762] active:scale-[0.99] text-[#040a18] font-black text-base transition shadow-lg">
+        BUKA PANEL KENDALI
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2. PANEL KENDALI UTAMA OPERATOR
+       ========================================================= -->
+  <div id="operatorApp" class="hidden max-w-xl mx-auto p-4 space-y-4">
+
+    <!-- HEADER & STATUS -->
+    <header class="flex items-center justify-between bg-[#091533] border border-amber-400/20 rounded-2xl px-4 py-3 shadow-lg">
+      <div>
+        <div class="text-[11px] uppercase tracking-widest text-[#dfb24c] font-bold">Game 1 • Nusantara Matrix</div>
+        <div class="text-base font-extrabold text-white">Remote Operator</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="fbStatusBadge" class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold">
+          Connecting...
+        </span>
+        <button onclick="lockOperator()" class="p-2 rounded-xl bg-[#0e1e45] hover:bg-slate-800 text-slate-300 text-xs font-bold" title="Kunci Layar">
+          🔒
+        </button>
+      </div>
+    </header>
+
+    <!-- KONEKSI PROYEKTOR & REMOTE UTILITY -->
+    <section class="bg-[#091533] border border-slate-800/90 rounded-2xl p-4 space-y-3">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Koneksi & Utilitas Proyektor</div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <a href="./proyektor/tampilan.html" target="_blank"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#18316e] hover:bg-[#20408c] border border-blue-400/30 text-white font-bold text-xs text-center transition">
+          🖥️ Buka Tab Proyektor
+        </a>
+        <button onclick="openQrModal()"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#0e1e45] hover:bg-[#14295c] border border-slate-700 text-slate-200 font-bold text-xs transition">
+          📱 QR & Link Proyektor
+        </button>
+        <button onclick="triggerSfx('testAudio')"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition">
+          🔊 Test Audio Panggung
+        </button>
+        <button onclick="remoteReloadProjector()"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-bold text-xs transition">
+          🔄 Reload Proyektor
+        </button>
+      </div>
+    </section>
+
+    <!-- KONTROL PERSIAPAN (ACCORDION) -->
+    <details class="bg-[#091533] border border-slate-800/90 rounded-2xl p-4 group">
+      <summary class="flex items-center justify-between cursor-pointer list-none text-xs font-extrabold uppercase tracking-wider text-[#dfb24c]">
+        <span>⚙️ Setup Sesi, Database Kartu & Tim</span>
+        <span class="text-slate-400 group-open:rotate-180 transition">▼</span>
+      </summary>
+
+      <div class="mt-4 space-y-4 border-t border-slate-800 pt-4">
+        <div class="flex items-center justify-between gap-3 bg-[#040a18] p-3 rounded-xl border border-slate-800">
+          <div>
+            <div class="text-xs font-bold text-white">Database Kartu Google Sheets</div>
+            <div id="syncStatusText" class="text-[11px] text-slate-400 mt-0.5">Memuat status kartu...</div>
+          </div>
+          <button id="btnSyncSheets" onclick="syncCardsFromSheets()"
+            class="px-3.5 py-2 rounded-xl bg-[#dfb24c] hover:bg-[#f0c762] text-[#040a18] font-extrabold text-xs shrink-0 transition">
+            ↻ Sync Kartu
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-1.5">Sesi Pertandingan (Otomatis Atur Paket Kartu)</label>
+          <select id="sessionLabelSelect" onchange="updateSessionLabel(this.value)"
+            class="w-full bg-[#040a18] border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-[#f6e08d] outline-none">
+            <option value="SESI 1">SESI 1 — PAKET SOAL A (Kotak 1–20)</option>
+            <option value="SESI 2">SESI 2 — PAKET SOAL B (Kotak 1–20)</option>
+            <option value="SESI 3">SESI 3 — PAKET SOAL C (Kotak 1–20)</option>
+          </select>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-400">Nama Tim Peserta (2 Tim per Sesi)</label>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-400 w-12">Tim 1</span>
+            <input id="teamNameInput_0" type="text" value="TIM A"
+              class="flex-1 bg-[#040a18] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#dfb24c]" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-400 w-12">Tim 2</span>
+            <input id="teamNameInput_1" type="text" value="TIM B"
+              class="flex-1 bg-[#040a18] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#dfb24c]" />
+          </div>
+          <button onclick="saveTeamNames()" class="w-full py-2 rounded-xl bg-[#0e1e45] hover:bg-[#152a61] text-[#f6e08d] font-bold text-xs border border-slate-700">
+            💾 Simpan Nama Tim
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800">
+          <button onclick="confirmResetGame()" class="w-full py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-extrabold text-xs">
+            ⚠️ Reset Skor, Jatah Soal & Papan (Sesi Baru)
+          </button>
+        </div>
+      </div>
+    </details>
+
+    <!-- KONTROL ALUR LAYAR & TIMER -->
+    <section class="bg-[#091533] border border-slate-800/90 rounded-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">1. Layar Proyektor & Timer</span>
+        <span id="currentViewBadge" class="px-2.5 py-0.5 rounded bg-amber-500/20 text-[#f6e08d] text-xs font-bold">STANDBY</span>
+      </div>
+
+      <!-- Tombol Pindah Fase Lengkap (6 Fase) -->
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="switchScreen('STANDBY')" class="py-2.5 px-2 rounded-xl bg-[#0e1e45] hover:bg-[#152a61] text-xs font-bold text-slate-200 border border-slate-700/80 transition">
+          🏛️ Standby
+        </button>
+        <button onclick="enterPreparationPhase()" class="py-2.5 px-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/35 text-xs font-bold text-indigo-200 border border-indigo-400/40 transition">
+          ⏳ Persiapan
+        </button>
+        <button onclick="prepareMemorizeBoard(1)" class="py-2.5 px-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/35 text-xs font-bold text-sky-300 border border-sky-400/40 transition">
+          🟦 Papan 1 (1–10)
+        </button>
+        <button onclick="prepareMemorizeBoard(2)" class="py-2.5 px-2 rounded-xl bg-cyan-600/25 hover:bg-cyan-600/35 text-xs font-bold text-cyan-200 border border-cyan-400/40 transition">
+          🟨 Papan 2 (11–20)
+        </button>
+        <button onclick="enterRecallPhase()" class="py-2.5 px-2 rounded-xl bg-amber-500/25 hover:bg-amber-500/35 text-xs font-bold text-[#f6e08d] border border-amber-400/40 transition">
+          🎯 Fase Recall
+        </button>
+        <button onclick="switchScreen('SCORE_CHART')" class="py-2.5 px-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/35 text-xs font-bold text-emerald-300 border border-emerald-400/40 transition">
+          📊 Rekap Skor
+        </button>
+      </div>
+
+      <!-- Kontrol Timer Live -->
+      <div class="bg-[#040a18] border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between">
+        <div>
+          <div id="timerModeLabel" class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">TIMER</div>
+          <div id="operatorTimerDisplay" class="font-mono text-3xl font-black text-white">03:00</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnToggleTimer" onclick="toggleTimer()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#040a18] font-black text-xs transition">
+            ▶ MULAI
+          </button>
+          <button onclick="resetCurrentTimer()" class="px-3 py-2.5 rounded-xl bg-[#0e1e45] hover:bg-[#152a61] text-slate-200 font-bold text-xs transition">
+            ↺ Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Preset Hitung Mundur & Timer Cepat -->
+      <div class="grid grid-cols-3 gap-2 text-[11px] font-bold">
+        <button onclick="runBoardCountdownAndStart(1)" class="py-2 px-1 rounded-lg bg-[#dfb24c]/20 hover:bg-[#dfb24c]/30 border border-[#dfb24c]/40 text-[#f6e08d] transition">
+          🎬 3-2-1 Papan 1
+        </button>
+        <button onclick="runBoardCountdownAndStart(2)" class="py-2 px-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 transition">
+          🎬 3-2-1 Papan 2
+        </button>
+        <button onclick="startRecallAnswerTimer()" class="py-2 px-1 rounded-lg bg-[#0e1e45] hover:bg-[#152a61] border border-sky-500/30 text-sky-300 transition">
+          ▶ Jawab 00:30
+        </button>
+      </div>
+
+      <!-- Kontrol Manual Buka / Tutup Kartu saat Memorize -->
+      <div id="memorizeVisibilityControls" class="hidden grid grid-cols-2 gap-2 pt-1">
+        <button onclick="toggleCardsReveal(true)" class="py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 font-bold text-xs">
+          🔓 Buka Semua Kartu Papan
+        </button>
+        <button onclick="toggleCardsReveal(false)" class="py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-300 font-bold text-xs">
+          🔒 Tutup Semua Kartu Papan
+        </button>
+      </div>
+    </section>
+
+    <!-- KONTROL GILIRAN TIM & EDIT SKOR MANUAL -->
+    <section class="bg-[#091533] border border-slate-800/90 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">2. Giliran Tim & Edit Skor Manual</span>
+        <span class="text-[10px] text-slate-500">Tap kartu tim untuk pindah giliran</span>
+      </div>
+      <div id="operatorTeamsGrid" class="space-y-2.5"></div>
+    </section>
+
+    <!-- KONTROL FASE RECALL, REFERENSI KARTU & VALIDASI JAWABAN -->
+    <section id="recallControlSection" class="bg-[#091533] border border-slate-800/90 rounded-2xl p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">3. Kendali Fase Recall & Validasi</span>
+        <span id="recallTurnSummary" class="text-[11px] font-bold text-[#dfb24c]">Soal 1 / 12</span>
+      </div>
+
+      <!-- Tombol Utama Mulai 30 Detik Setelah Juri Membacakan Pertanyaan -->
+      <button onclick="startRecallAnswerTimer()"
+        class="w-full py-3.5 px-4 rounded-2xl bg-[#18316e] hover:bg-[#20408c] active:scale-[0.99] border border-sky-400/40 text-white font-black text-xs tracking-wide shadow-md transition flex items-center justify-center gap-2">
+        <span>⏱️</span>
+        <span>JURI SELESAI BACA SOAL — MULAI TIMER 00:30</span>
+      </button>
+
+      <!-- Panel Pilih & Intip Isi Kotak 1-20 (Untuk Acuan Operator saat Juri Bertanya) -->
+      <div class="bg-[#040a18] border border-slate-800 rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">Acuan Kartu Referensi (Kotak 1–20)</span>
+          <span class="text-[10px] text-slate-400">Tap nomor kotak yang ditanyakan juri</span>
+        </div>
+
+        <div class="space-y-2">
+          <div>
+            <div class="text-[10px] font-bold text-sky-400 uppercase tracking-wider mb-1">Papan 1 (Kotak 1–10)</div>
+            <div id="refGridBoard1" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider mb-1">Papan 2 (Kotak 11–20)</div>
+            <div id="refGridBoard2" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Preview Isi Kartu Terpilih di HP Operator -->
+        <div id="selectedCardPreviewBox" class="hidden bg-[#091533] border border-amber-400/35 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="refCardBadge" class="px-2.5 py-1 rounded-lg bg-[#dfb24c] text-[#040a18] font-black text-xs">
+              KOTAK #1 • PAPAN 1
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button id="btnToggleAskedMark" onclick="toggleCurrentCardAsked()"
+                class="px-2.5 py-1 rounded-lg bg-[#0e1e45] hover:bg-[#162d66] border border-slate-700 text-[11px] font-bold text-slate-300">
+                ✓ Tandai Dipakai
+              </button>
+              <button onclick="clearInspectedCard()" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-xs font-bold">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <p id="refCardContent" class="text-sm font-bold text-white leading-relaxed"></p>
+
+          <div class="pt-1 flex items-center gap-2">
+            <button id="btnRevealRefOnProjector" onclick="toggleRevealCardOnProjector()"
+              class="flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[#f6e08d] font-extrabold text-xs transition">
+              👁️ Tampilkan Kartu Ini di Proyektor
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOMBOL PENJURIAN BENAR / SALAH / WAKTU HABIS -->
+      <div id="judgeButtonsGroup" class="grid grid-cols-3 gap-2.5">
+        <button onclick="validateRecallAnswer('CORRECT')"
+          class="py-4 px-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-[#040a18] font-black text-xs sm:text-sm shadow-lg transition">
+          ✅ BENAR<br/><span class="text-[11px] font-bold">+100 POIN</span>
+        </button>
+        <button onclick="validateRecallAnswer('WRONG')"
+          class="py-4 px-2 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-black text-xs sm:text-sm shadow-lg transition">
+          ❌ SALAH<br/><span class="text-[11px] font-semibold text-rose-200">+0 POIN</span>
+        </button>
+        <button onclick="validateRecallAnswer('TIMEOUT')"
+          class="py-4 px-2 rounded-2xl bg-amber-600 hover:bg-amber-500 active:scale-[0.98] text-white font-black text-xs sm:text-sm shadow-lg transition">
+          ⌛ WAKTU HABIS<br/><span class="text-[11px] font-semibold text-amber-100">+0 POIN</span>
+        </button>
+      </div>
+
+      <!-- TOMBOL LANJUT GILIRAN (MUNCUL SETELAH PENJURIAN DIKLIK) -->
+      <div id="nextTurnBox" class="hidden space-y-2.5">
+        <div id="evaluatedStatusPill" class="text-center py-2.5 px-3 rounded-xl text-xs font-extrabold"></div>
+        <button id="btnProceedNextTurn" onclick="proceedToNextTurn()"
+          class="w-full py-4 px-4 rounded-2xl bg-[#dfb24c] hover:bg-[#f0c762] active:scale-[0.98] text-[#040a18] font-black text-sm shadow-lg transition">
+          ➡️ LANJUT KE GILIRAN BERIKUTNYA
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL QR CODE & SALIN LINK PROYEKTOR -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-5" onclick="closeQrModal()">
+    <div class="bg-[#091533] border border-slate-700 rounded-3xl p-6 max-w-sm w-full text-center space-y-4" onclick="event.stopPropagation()">
+      <h3 class="text-lg font-black text-white">Koneksi Layar Proyektor</h3>
+      <p class="text-xs text-slate-400">Scan QR Code ini di laptop proyektor atau salin tautan di bawah:</p>
+      <div class="bg-white p-3 rounded-2xl inline-block mx-auto">
+        <img id="qrImage" src="" alt="QR Proyektor" class="w-48 h-48" />
+      </div>
+      <input id="projectorUrlInput" type="text" readonly class="w-full bg-[#040a18] border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono" />
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="copyProjectorLink()" class="py-2.5 rounded-xl bg-[#dfb24c] text-[#040a18] font-extrabold text-xs">
+          📋 Salin Link
+        </button>
+        <button onclick="closeQrModal()" class="py-2.5 rounded-xl bg-[#0e1e45] text-slate-200 font-bold text-xs">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const cfg = window.APP_CONFIG;
+    firebase.initializeApp(cfg.FIREBASE_CONFIG);
+    const db = firebase.database();
+    const stateRef = db.ref(cfg.GAME_RULES.STATE_PATH);
+    const cardsRef = db.ref(cfg.GAME_RULES.CARDS_PATH);
+
+    let liveState = null;
+    let activeCardsMap = {};
+    let allCardsBank = [];
+    let inspectedBoxNum = null;
+    let serverTimeOffset = 0;
+    let countdownTimers = [];
+    let namesInitialized = false;
+
+    db.ref(".info/serverTimeOffset").on("value", (snap) => {
+      serverTimeOffset = snap.val() || 0;
+    });
+
+    function getServerNow() {
+      return Date.now() + serverTimeOffset;
+    }
+
+    function getExactRemainingSeconds(timer) {
+      if (!timer) return 0;
+      if (timer.running && timer.endTime) {
+        const msLeft = Math.max(0, Number(timer.endTime) - getServerNow());
+        return Math.ceil(msLeft / 1000);
+      }
+      return Math.max(0, Number(timer.remaining) || 0);
+    }
+
+    setInterval(() => {
+      if (!liveState || !liveState.timer) return;
+      const t = liveState.timer;
+      const rem = getExactRemainingSeconds(t);
+      const disp = document.getElementById("operatorTimerDisplay");
+      if (disp) disp.textContent = formatTime(rem);
+
+      if (t.running && t.endTime && rem <= 0) {
+        const updates = {
+          "timer/remaining": 0,
+          "timer/endTime": null,
+          "timer/running": false
+        };
+        if (liveState.view === "MEMORIZE_1" || liveState.view === "MEMORIZE_2") {
+          updates.cardsRevealed = false;
+        }
+        stateRef.update(updates);
+      }
+    }, 100);
+
+    // =========================================================
+    // A. SISTEM PIN OPERATOR (2026)
+    // =========================================================
+    function checkAuth() {
+      if (sessionStorage.getItem("nm_operator_auth") === "true") {
+        document.getElementById("pinLockScreen").classList.add("hidden");
+        document.getElementById("operatorApp").classList.remove("hidden");
+        initApp();
+      }
+    }
+
+    function verifyPin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === cfg.OPERATOR_PIN) {
+        sessionStorage.setItem("nm_operator_auth", "true");
+        document.getElementById("pinError").textContent = "";
+        checkAuth();
+      } else {
+        document.getElementById("pinError").textContent = "PIN salah! Gunakan PIN panitia yang benar.";
+        document.getElementById("pinInput").value = "";
+      }
+    }
+
+    function lockOperator() {
+      sessionStorage.removeItem("nm_operator_auth");
+      window.location.reload();
+    }
+
+    // =========================================================
+    // B. INISIALISASI FIREBASE & BANK KARTU PER SESI
+    // =========================================================
+    function normalizeSessionName(raw) {
+      const s = String(raw || "").trim().toUpperCase();
+      if (s === "1" || s === "SESI 1" || s === "PAKET A") return "SESI 1";
+      if (s === "2" || s === "SESI 2" || s === "PAKET B") return "SESI 2";
+      if (s === "3" || s === "SESI 3" || s === "PAKET C") return "SESI 3";
+      return "SESI 1";
+    }
+
+    function getPacketForSession(sessionLabel) {
+      return cfg.GAME_RULES.SESSIONS[normalizeSessionName(sessionLabel)] || "PAKET A";
+    }
+
+    function filterCardsBySession(allList, sessionLabel) {
+      if (!Array.isArray(allList) || allList.length === 0) return [];
+      const targetSesi = normalizeSessionName(sessionLabel);
+      const targetPaket = getPacketForSession(targetSesi);
+      const filtered = allList.filter(c => {
+        const s = normalizeSessionName(c.sesi);
+        const p = String(c.paket || "").trim().toUpperCase();
+        return s === targetSesi || p === targetPaket;
+      });
+      return filtered.length > 0 ? filtered : allList.slice(0, 20);
+    }
+
+    function createInitialState(customNames = null, sessionLabel = "SESI 1") {
+      const cleanSesi = normalizeSessionName(sessionLabel);
+      const paketLabel = getPacketForSession(cleanSesi);
+      const qQuota = cfg.GAME_RULES.QUESTIONS_PER_TEAM;
+
+      return {
+        sessionLabel: cleanSesi,
+        packetLabel: paketLabel,
+        teams: [
+          {
+            id: 0,
+            name: (customNames && customNames[0]) ? customNames[0] : "TIM A",
+            score: 0,
+            questionsLeft: qQuota
+          },
+          {
+            id: 1,
+            name: (customNames && customNames[1]) ? customNames[1] : "TIM B",
+            score: 0,
+            questionsLeft: qQuota
+          }
+        ],
+        activeTeamIndex: 0,
+        view: "STANDBY",
+        cardsRevealed: false,
+        revealedRefBox: null,
+        askedBoxes: {},
+        recallResult: null,
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        timer: {
+          mode: "MEMORIZE_1",
+          duration: cfg.GAME_RULES.TIMERS.MEMORIZE_BOARD,
+          remaining: cfg.GAME_RULES.TIMERS.MEMORIZE_BOARD,
+          endTime: null,
+          running: false
+        },
+        sfxEvent: { type: "", id: 0 },
+        reloadCommand: 0
+      };
+    }
+
+    function initApp() {
+      db.ref(".info/connected").on("value", (snap) => {
+        const badge = document.getElementById("fbStatusBadge");
+        if (snap.val() === true) {
+          badge.textContent = "● Live Firebase";
+          badge.className = "px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold";
+        } else {
+          badge.textContent = "● Offline";
+          badge.className = "px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-bold";
+        }
+      });
+
+      cardsRef.on("value", (snap) => {
+        const val = snap.val();
+        const statusEl = document.getElementById("syncStatusText");
+        if (val && Array.isArray(val.cards) && val.cards.length > 0) {
+          allCardsBank = (Array.isArray(val.allCards) && val.allCards.length > 0)
+            ? val.allCards
+            : val.cards;
+          const activeSesi = liveState ? normalizeSessionName(liveState.sessionLabel) : "SESI 1";
+          const activeList = filterCardsBySession(allCardsBank, activeSesi);
+          const map = {};
+          activeList.forEach(c => {
+            map[Number(c.nomor_kotak)] = c;
+          });
+          activeCardsMap = map;
+          const paketName = getPacketForSession(activeSesi);
+          statusEl.textContent = `Aktif ${activeSesi} (${paketName}): ${activeList.length} kartu siap`;
+          statusEl.className = "text-[11px] text-emerald-400 mt-0.5";
+        } else {
+          allCardsBank = [];
+          activeCardsMap = {};
+          statusEl.textContent = "Belum ada kartu di database. Klik Sync Kartu!";
+          statusEl.className = "text-[11px] text-amber-400 mt-0.5";
+        }
+        if (liveState) renderOperatorUI(liveState);
+      });
+
+      stateRef.on("value", (snap) => {
+        const val = snap.val();
+        if (!val) {
+          stateRef.set(createInitialState(null, "SESI 1"));
+          return;
+        }
+        liveState = val;
+        if (allCardsBank.length > 0) {
+          const activeList = filterCardsBySession(allCardsBank, val.sessionLabel);
+          const map = {};
+          activeList.forEach(c => { map[Number(c.nomor_kotak)] = c; });
+          activeCardsMap = map;
+        }
+        renderOperatorUI(val);
+      });
+    }
+
+    async function syncCardsFromSheets() {
+      const btn = document.getElementById("btnSyncSheets");
+      const statusEl = document.getElementById("syncStatusText");
+      btn.disabled = true;
+      btn.textContent = "Menyinkronkan...";
+      statusEl.textContent = "Mengambil 60 kartu dari Google Sheets...";
+
+      try {
+        const res = await fetch(cfg.APPS_SCRIPT_URL);
+        const json = await res.json();
+        const rawList = Array.isArray(json.data) ? json.data : null;
+        if (!rawList || (json.status && json.status !== "success")) {
+          throw new Error(json.message || "Format respons Apps Script tidak valid.");
+        }
+
+        const activeSesi = liveState ? normalizeSessionName(liveState.sessionLabel) : "SESI 1";
+        const activePaket = getPacketForSession(activeSesi);
+        const filteredList = filterCardsBySession(rawList, activeSesi);
+
+        await cardsRef.set({
+          updatedAt: new Date().toISOString(),
+          activeSession: activeSesi,
+          activePacket: activePaket,
+          total: filteredList.length,
+          allCards: rawList,
+          cards: filteredList
+        });
+
+        alert(`Berhasil menyinkronkan ${rawList.length} total kartu! Aktif untuk ${activeSesi} (${activePaket}): ${filteredList.length} kartu.`);
+      } catch (err) {
+        alert("Gagal Sync Kartu: " + err.message);
+        statusEl.textContent = "Gagal mengambil data. Periksa deployment Apps Script.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "↻ Sync Kartu";
+      }
+    }
+
+    // =========================================================
+    // C. CLOCK ENGINE & HITUNG MUNDUR PAPAN 1 / PAPAN 2
+    // =========================================================
+    function clearCountdownSequence() {
+      countdownTimers.forEach(t => clearTimeout(t));
+      countdownTimers = [];
+    }
+
+    function pauseTimerCleanly() {
+      if (!liveState || !liveState.timer || !liveState.timer.running) return;
+      const rem = getExactRemainingSeconds(liveState.timer);
+      stateRef.update({
+        "timer/remaining": rem,
+        "timer/endTime": null,
+        "timer/running": false
+      });
+    }
+
+    function enterPreparationPhase() {
+      clearCountdownSequence();
+      const dur = cfg.GAME_RULES.TIMERS.PREPARATION;
+      stateRef.update({
+        view: "PREPARATION",
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        timer: {
+          mode: "PREPARATION",
+          duration: dur,
+          remaining: dur,
+          endTime: null,
+          running: false
+        }
+      });
+    }
+
+    function prepareMemorizeBoard(boardNum) {
+      clearCountdownSequence();
+      const dur = cfg.GAME_RULES.TIMERS.MEMORIZE_BOARD;
+      const viewName = boardNum === 2 ? "MEMORIZE_2" : "MEMORIZE_1";
+      stateRef.update({
+        view: viewName,
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        timer: {
+          mode: viewName,
+          duration: dur,
+          remaining: dur,
+          endTime: null,
+          running: false
+        }
+      });
+    }
+
+    function runBoardCountdownAndStart(boardNum) {
+      clearCountdownSequence();
+      const viewName = boardNum === 2 ? "MEMORIZE_2" : "MEMORIZE_1";
+      const dur = cfg.GAME_RULES.TIMERS.MEMORIZE_BOARD;
+      const subtitle = boardNum === 2
+        ? "PAPAN 2 (KOTAK 11–20) DIMULAI DALAM"
+        : "PAPAN 1 (KOTAK 1–10) DIMULAI DALAM";
+
+      const steps = [
+        { delay: 0, label: "3", sfx: "countdownTick" },
+        { delay: 1000, label: "2", sfx: "countdownTick" },
+        { delay: 2000, label: "1", sfx: "countdownTick" },
+        { delay: 3000, label: "MULAI!", sfx: "countdownGo" }
+      ];
+
+      steps.forEach((step, idx) => {
+        const t = setTimeout(() => {
+          const now = Date.now() + idx;
+          stateRef.update({
+            view: viewName,
+            cardsRevealed: false,
+            revealedRefBox: null,
+            recallResult: null,
+            timer: {
+              mode: viewName,
+              duration: dur,
+              remaining: dur,
+              endTime: null,
+              running: false
+            },
+            countdownOverlay: {
+              active: true,
+              subtitle,
+              label: step.label,
+              id: now
+            },
+            sfxEvent: { type: step.sfx, id: now }
+          });
+        }, step.delay);
+        countdownTimers.push(t);
+      });
+
+      const startTimerTimeout = setTimeout(() => {
+        const startNow = getServerNow();
+        stateRef.update({
+          view: viewName,
+          cardsRevealed: true,
+          countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+          timer: {
+            mode: viewName,
+            duration: dur,
+            remaining: dur,
+            endTime: startNow + dur * 1000,
+            running: true
+          },
+          sfxEvent: { type: "openBox", id: Date.now() }
+        });
+      }, 3850);
+      countdownTimers.push(startTimerTimeout);
+    }
+
+    function enterRecallPhase() {
+      clearCountdownSequence();
+      const pendingNextIdx = (liveState && liveState.recallResult && typeof liveState.recallResult.nextTeamIndex === "number")
+        ? liveState.recallResult.nextTeamIndex
+        : (liveState ? (liveState.activeTeamIndex || 0) : 0);
+      const ansDur = cfg.GAME_RULES.TIMERS.ANSWER;
+
+      stateRef.update({
+        activeTeamIndex: pendingNextIdx,
+        view: "RECALL",
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        timer: {
+          mode: "ANSWER",
+          duration: ansDur,
+          remaining: ansDur,
+          endTime: null,
+          running: false
+        }
+      });
+    }
+
+    function startRecallAnswerTimer() {
+      clearCountdownSequence();
+      const ansDur = cfg.GAME_RULES.TIMERS.ANSWER;
+      const startNow = getServerNow();
+      const pendingNextIdx = (liveState && liveState.recallResult && typeof liveState.recallResult.nextTeamIndex === "number")
+        ? liveState.recallResult.nextTeamIndex
+        : (liveState ? (liveState.activeTeamIndex || 0) : 0);
+
+      stateRef.update({
+        activeTeamIndex: pendingNextIdx,
+        view: "RECALL",
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        timer: {
+          mode: "ANSWER",
+          duration: ansDur,
+          remaining: ansDur,
+          endTime: startNow + ansDur * 1000,
+          running: true
+        },
+        sfxEvent: { type: "click", id: Date.now() }
+      });
+    }
+
+    function toggleTimer() {
+      if (!liveState || !liveState.timer) return;
+      const t = liveState.timer;
+
+      if ((liveState.view === "MEMORIZE_1" || liveState.view === "MEMORIZE_2") && !t.running && t.remaining === t.duration) {
+        runBoardCountdownAndStart(liveState.view === "MEMORIZE_2" ? 2 : 1);
+        return;
+      }
+
+      clearCountdownSequence();
+      if (t.running) {
+        pauseTimerCleanly();
+      } else {
+        const startSec = t.remaining > 0 ? t.remaining : t.duration;
+        const updates = {
+          countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+          "timer/remaining": startSec,
+          "timer/endTime": getServerNow() + startSec * 1000,
+          "timer/running": true
+        };
+        if (liveState.view === "MEMORIZE_1" || liveState.view === "MEMORIZE_2") {
+          updates.cardsRevealed = true;
+        }
+        stateRef.update(updates);
+      }
+    }
+
+    function resetCurrentTimer() {
+      if (!liveState || !liveState.timer) return;
+      clearCountdownSequence();
+      stateRef.update({
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        "timer/remaining": liveState.timer.duration,
+        "timer/endTime": null,
+        "timer/running": false
+      });
+    }
+
+    function toggleCardsReveal(reveal) {
+      stateRef.update({
+        cardsRevealed: Boolean(reveal),
+        sfxEvent: { type: reveal ? "openBox" : "click", id: Date.now() }
+      });
+    }
+
+    // =========================================================
+    // D. AKSI KONTROL PERMAINAN, REFERENSI KARTU & PENJURIAN
+    // =========================================================
+    function triggerSfx(type) {
+      stateRef.update({ sfxEvent: { type, id: Date.now() } });
+    }
+
+    function remoteReloadProjector() {
+      if (confirm("Muat ulang (reload) layar proyektor sekarang?")) {
+        stateRef.update({ reloadCommand: Date.now() });
+      }
+    }
+
+    async function updateSessionLabel(rawLabel) {
+      const cleanSesi = normalizeSessionName(rawLabel);
+      const paketLabel = getPacketForSession(cleanSesi);
+
+      await stateRef.update({
+        sessionLabel: cleanSesi,
+        packetLabel: paketLabel
+      });
+
+      if (allCardsBank.length > 0) {
+        const filteredList = filterCardsBySession(allCardsBank, cleanSesi);
+        await cardsRef.update({
+          activeSession: cleanSesi,
+          activePacket: paketLabel,
+          total: filteredList.length,
+          cards: filteredList
+        });
+      }
+    }
+
+    function saveTeamNames() {
+      if (!liveState) return;
+      const teams = JSON.parse(JSON.stringify(liveState.teams || []));
+      for (let i = 0; i < 2; i++) {
+        const inp = document.getElementById(`teamNameInput_${i}`);
+        if (inp && inp.value.trim() && teams[i]) {
+          teams[i].name = inp.value.trim().toUpperCase();
+        }
+      }
+      stateRef.update({ teams });
+      alert("Nama tim berhasil diperbarui di proyektor!");
+    }
+
+    function adjustTeamScore(idx, delta) {
+      if (!liveState || !liveState.teams[idx]) return;
+      const teams = JSON.parse(JSON.stringify(liveState.teams));
+      teams[idx].score = Math.max(0, (Number(teams[idx].score) || 0) + delta);
+      stateRef.update({
+        teams,
+        sfxEvent: { type: "scoreAdjust", id: Date.now() }
+      });
+    }
+
+    function setExactTeamScore(idx) {
+      if (!liveState || !liveState.teams[idx]) return;
+      const inp = document.getElementById(`manualScoreInput_${idx}`);
+      if (!inp) return;
+      const parsed = parseInt(inp.value, 10);
+      if (isNaN(parsed)) {
+        alert("Masukkan angka skor yang valid.");
+        return;
+      }
+      const teams = JSON.parse(JSON.stringify(liveState.teams));
+      teams[idx].score = Math.max(0, parsed);
+      stateRef.update({
+        teams,
+        sfxEvent: { type: "scoreAdjust", id: Date.now() }
+      });
+    }
+
+    function confirmResetGame() {
+      if (!liveState) return;
+      if (confirm("Reset skor Tim A & Tim B, mengembalikan 6 jatah soal per tim, dan membersihkan status kartu?")) {
+        clearCountdownSequence();
+        inspectedBoxNum = null;
+        const names = (liveState.teams || []).map(t => t.name);
+        const activeSesi = normalizeSessionName(liveState.sessionLabel);
+        stateRef.set(createInitialState(names, activeSesi));
+      }
+    }
+
+    function switchScreen(viewName) {
+      clearCountdownSequence();
+      const rem = (liveState && liveState.timer) ? getExactRemainingSeconds(liveState.timer) : 180;
+      stateRef.update({
+        view: viewName,
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        countdownOverlay: { active: false, subtitle: "", label: "", id: 0 },
+        "timer/remaining": rem,
+        "timer/endTime": null,
+        "timer/running": false
+      });
+    }
+
+    function setActiveTeam(idx) {
+      clearCountdownSequence();
+      const ansDur = cfg.GAME_RULES.TIMERS.ANSWER;
+      stateRef.update({
+        activeTeamIndex: idx,
+        view: "RECALL",
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        timer: {
+          mode: "ANSWER",
+          duration: ansDur,
+          remaining: ansDur,
+          endTime: null,
+          running: false
+        }
+      });
+    }
+
+    function inspectRefBox(num) {
+      inspectedBoxNum = num;
+      if (liveState) renderOperatorUI(liveState);
+    }
+
+    function clearInspectedCard() {
+      inspectedBoxNum = null;
+      if (liveState && liveState.revealedRefBox) {
+        stateRef.update({ revealedRefBox: null });
+      } else if (liveState) {
+        renderOperatorUI(liveState);
+      }
+    }
+
+    function toggleCurrentCardAsked() {
+      if (!liveState || !inspectedBoxNum) return;
+      const asked = { ...(liveState.askedBoxes || {}) };
+      if (asked[inspectedBoxNum]) {
+        delete asked[inspectedBoxNum];
+      } else {
+        asked[inspectedBoxNum] = true;
+      }
+      stateRef.update({ askedBoxes: asked });
+    }
+
+    function toggleRevealCardOnProjector() {
+      if (!liveState || !inspectedBoxNum) return;
+      const isCurrentlyShown = Number(liveState.revealedRefBox) === Number(inspectedBoxNum);
+      stateRef.update({
+        view: "RECALL",
+        revealedRefBox: isCurrentlyShown ? null : inspectedBoxNum,
+        sfxEvent: { type: isCurrentlyShown ? "click" : "openBox", id: Date.now() }
+      });
+    }
+
+    function validateRecallAnswer(outcome) {
+      if (!liveState) return;
+      if (liveState.recallResult && liveState.recallResult.evaluated) return;
+
+      const isCorrect = outcome === true || outcome === "CORRECT";
+      const isTimeout = outcome === "TIMEOUT";
+      const resultType = isCorrect ? "CORRECT" : (isTimeout ? "TIMEOUT" : "WRONG");
+
+      const teams = JSON.parse(JSON.stringify(liveState.teams || []));
+      const activeIdx = liveState.activeTeamIndex || 0;
+      const activeTeam = teams[activeIdx];
+      const earnedPoints = isCorrect ? cfg.GAME_RULES.POINTS_CORRECT : 0;
+
+      if (isCorrect) {
+        activeTeam.score = (Number(activeTeam.score) || 0) + earnedPoints;
+      }
+
+      if (typeof activeTeam.questionsLeft === "number" && activeTeam.questionsLeft > 0) {
+        activeTeam.questionsLeft -= 1;
+      }
+
+      const askedBoxes = { ...(liveState.askedBoxes || {}) };
+      if (inspectedBoxNum) {
+        askedBoxes[inspectedBoxNum] = true;
+      }
+
+      const otherIdx = (activeIdx + 1) % 2;
+      let nextIdx = activeIdx;
+      let hasRemainingQuestions = false;
+
+      if (teams[otherIdx] && teams[otherIdx].questionsLeft > 0) {
+        nextIdx = otherIdx;
+        hasRemainingQuestions = true;
+      } else if (teams[activeIdx] && teams[activeIdx].questionsLeft > 0) {
+        nextIdx = activeIdx;
+        hasRemainingQuestions = true;
+      }
+
+      const stoppedRemaining = getExactRemainingSeconds(liveState.timer);
+
+      stateRef.update({
+        teams,
+        askedBoxes,
+        view: "RECALL",
+        recallResult: {
+          evaluated: true,
+          isCorrect: Boolean(isCorrect),
+          isTimeout: Boolean(isTimeout),
+          resultType: resultType,
+          points: earnedPoints,
+          teamName: activeTeam.name,
+          refBoxNum: inspectedBoxNum || null,
+          nextTeamIndex: nextIdx,
+          hasRemainingQuestions
+        },
+        timer: {
+          mode: "ANSWER",
+          duration: cfg.GAME_RULES.TIMERS.ANSWER,
+          remaining: stoppedRemaining,
+          endTime: null,
+          running: false
+        },
+        sfxEvent: {
+          type: isCorrect ? "correct" : (isTimeout ? "timeUp" : "wrong"),
+          id: Date.now()
+        }
+      });
+    }
+
+    function proceedToNextTurn() {
+      if (!liveState) return;
+      const res = liveState.recallResult || {};
+      const nextIdx = typeof res.nextTeamIndex === "number" ? res.nextTeamIndex : ((liveState.activeTeamIndex + 1) % 2);
+      const hasMore = res.hasRemainingQuestions !== false;
+      const ansDur = cfg.GAME_RULES.TIMERS.ANSWER;
+
+      inspectedBoxNum = null;
+
+      stateRef.update({
+        activeTeamIndex: nextIdx,
+        view: hasMore ? "RECALL" : "FINISHED",
+        cardsRevealed: false,
+        revealedRefBox: null,
+        recallResult: null,
+        timer: {
+          mode: "ANSWER",
+          duration: ansDur,
+          remaining: ansDur,
+          endTime: null,
+          running: false
+        },
+        sfxEvent: {
+          type: "click",
+          id: Date.now()
+        }
+      });
+    }
+
+    // =========================================================
+    // E. RENDER UI OPERATOR
+    // =========================================================
+    function formatTime(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function renderOperatorUI(state) {
+      document.getElementById("currentViewBadge").textContent = state.view;
+
+      const sessionSel = document.getElementById("sessionLabelSelect");
+      if (sessionSel) {
+        sessionSel.value = normalizeSessionName(state.sessionLabel);
+      }
+
+      const teams = (state.teams || []).slice(0, 2);
+      if (!namesInitialized && teams.length >= 2) {
+        namesInitialized = true;
+        document.getElementById("teamNameInput_0").value = teams[0].name || "TIM A";
+        document.getElementById("teamNameInput_1").value = teams[1].name || "TIM B";
+      }
+
+      const memControls = document.getElementById("memorizeVisibilityControls");
+      if (state.view === "MEMORIZE_1" || state.view === "MEMORIZE_2") {
+        memControls.classList.remove("hidden");
+      } else {
+        memControls.classList.add("hidden");
+      }
+
+      const timer = state.timer || { mode: "MEMORIZE_1", remaining: 180, running: false };
+      const rem = getExactRemainingSeconds(timer);
+      document.getElementById("timerModeLabel").textContent = `TIMER (${timer.mode})`;
+      document.getElementById("operatorTimerDisplay").textContent = formatTime(rem);
+
+      const toggleBtn = document.getElementById("btnToggleTimer");
+      if (timer.running && rem > 0) {
+        toggleBtn.textContent = "⏸ PAUSE";
+        toggleBtn.className = "px-4 py-2.5 rounded-xl bg-[#dfb24c] hover:bg-[#f0c762] text-[#040a18] font-black text-xs transition";
+      } else {
+        toggleBtn.textContent = "▶ MULAI";
+        toggleBtn.className = "px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#040a18] font-black text-xs transition";
+      }
+
+      const activeIdx = state.activeTeamIndex || 0;
+      const qPerTeam = cfg.GAME_RULES.QUESTIONS_PER_TEAM;
+
+      const draftValues = {};
+      teams.forEach((_, idx) => {
+        const existingInp = document.getElementById(`manualScoreInput_${idx}`);
+        if (existingInp && document.activeElement === existingInp) {
+          draftValues[idx] = existingInp.value;
+        }
+      });
+
+      const teamsGrid = document.getElementById("operatorTeamsGrid");
+      teamsGrid.innerHTML = teams.map((t, idx) => {
+        const isAct = idx === activeIdx;
+        const qLeft = typeof t.questionsLeft === "number" ? t.questionsLeft : qPerTeam;
+        const inputVal = draftValues[idx] !== undefined ? draftValues[idx] : t.score;
+
+        return `
+          <div class="p-3 rounded-2xl border transition ${isAct ? 'bg-[#dfb24c]/15 border-[#dfb24c]' : 'bg-[#040a18] border-slate-800'}">
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="setActiveTeam(${idx})" class="text-left flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded ${isAct ? 'bg-[#dfb24c] text-[#040a18]' : 'bg-[#0e1e45] text-slate-400'}">
+                    ${isAct ? '★ GILIRAN AKTIF' : `TIM ${idx + 1}`}
+                  </span>
+                  <span class="text-[11px] text-slate-300 font-bold">Sisa Soal: ${qLeft}/${qPerTeam}</span>
+                </div>
+                <div class="text-sm font-extrabold text-white mt-1">${t.name}</div>
+              </button>
+
+              <div class="font-mono text-2xl font-black text-[#f6e08d] px-2">
+                ${t.score}
+              </div>
+            </div>
+
+            <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 flex items-center gap-1.5">
+              <button onclick="adjustTeamScore(${idx}, -100)"
+                class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 font-bold text-xs">
+                -100
+              </button>
+              <button onclick="adjustTeamScore(${idx}, 100)"
+                class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 font-bold text-xs">
+                +100
+              </button>
+              <input id="manualScoreInput_${idx}" type="number" value="${inputVal}"
+                class="w-full min-w-0 bg-[#091533] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-white text-center outline-none focus:border-[#dfb24c]"
+                onkeydown="if(event.key==='Enter') setExactTeamScore(${idx})" />
+              <button onclick="setExactTeamScore(${idx})"
+                class="px-3 py-1.5 rounded-lg bg-[#dfb24c] hover:bg-[#f0c762] text-[#040a18] font-extrabold text-xs shrink-0">
+                Set
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      Object.keys(draftValues).forEach(idx => {
+        const inp = document.getElementById(`manualScoreInput_${idx}`);
+        if (inp) inp.focus();
+      });
+
+      const totalUsed = teams.reduce((sum, t) => {
+        const left = typeof t.questionsLeft === "number" ? t.questionsLeft : qPerTeam;
+        return sum + Math.max(0, qPerTeam - left);
+      }, 0);
+      const currentQNum = Math.min(12, totalUsed + 1);
+      document.getElementById("recallTurnSummary").textContent = totalUsed >= 12
+        ? "12 / 12 Soal Selesai"
+        : `Pertanyaan ke-${currentQNum} / 12`;
+
+      const askedBoxes = state.askedBoxes || {};
+      const renderBoxButtons = (start, end) => {
+        let html = "";
+        for (let i = start; i <= end; i++) {
+          const isSelected = inspectedBoxNum === i;
+          const isAsked = Boolean(askedBoxes[i]);
+          let cls = "bg-[#0e1e45] hover:bg-[#17306e] border-slate-700 text-slate-200";
+          if (isSelected) {
+            cls = "bg-[#dfb24c] border-[#f6e08d] text-[#040a18] font-black ring-2 ring-amber-300/50";
+          } else if (isAsked) {
+            cls = "bg-slate-900/90 border-slate-800 text-slate-500 line-through";
+          }
+          html += `
+            <button onclick="inspectRefBox(${i})"
+              class="py-2 rounded-lg border text-xs font-mono font-bold transition ${cls}">
+              ${i}
+            </button>
+          `;
+        }
+        return html;
+      };
+
+      document.getElementById("refGridBoard1").innerHTML = renderBoxButtons(1, 10);
+      document.getElementById("refGridBoard2").innerHTML = renderBoxButtons(11, 20);
+
+      const previewBox = document.getElementById("selectedCardPreviewBox");
+      if (inspectedBoxNum) {
+        previewBox.classList.remove("hidden");
+        const card = activeCardsMap[inspectedBoxNum];
+        const papanNum = inspectedBoxNum <= 10 ? 1 : 2;
+        document.getElementById("refCardBadge").textContent = `KOTAK #${inspectedBoxNum} • PAPAN ${papanNum}`;
+        document.getElementById("refCardContent").textContent = card
+          ? card.isi_informasi
+          : "Data kartu belum dimuat. Klik Sync Kartu di menu Setup.";
+
+        const isAsked = Boolean(askedBoxes[inspectedBoxNum]);
+        const btnAsked = document.getElementById("btnToggleAskedMark");
+        btnAsked.textContent = isAsked ? "↺ Batal Tandai" : "✓ Tandai Dipakai";
+
+        const isShownOnProj = Number(state.revealedRefBox) === Number(inspectedBoxNum);
+        const btnReveal = document.getElementById("btnRevealRefOnProjector");
+        if (isShownOnProj) {
+          btnReveal.className = "flex-1 py-2 px-3 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-extrabold text-xs transition";
+          btnReveal.textContent = "🙈 Sembunyikan Kartu dari Proyektor";
+        } else {
+          btnReveal.className = "flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-[#f6e08d] font-extrabold text-xs transition";
+          btnReveal.textContent = "👁️ Tampilkan Kartu Ini di Proyektor";
+        }
+      } else {
+        previewBox.classList.add("hidden");
+      }
+
+      const rRes = state.recallResult;
+      const isEvaluated = Boolean(rRes && rRes.evaluated);
+      const judgeGroup = document.getElementById("judgeButtonsGroup");
+      const nextBox = document.getElementById("nextTurnBox");
+      const statusPill = document.getElementById("evaluatedStatusPill");
+      const proceedBtn = document.getElementById("btnProceedNextTurn");
+
+      if (isEvaluated) {
+        judgeGroup.classList.add("hidden");
+        nextBox.classList.remove("hidden");
+
+        if (rRes.isCorrect) {
+          statusPill.className = "text-center py-2.5 px-3 rounded-xl text-xs font-extrabold bg-emerald-500/20 border border-emerald-400/40 text-emerald-300";
+          statusPill.textContent = `✅ TERTAMPIL DI PROYEKTOR: BENAR (+100 POIN)`;
+        } else if (rRes.isTimeout || rRes.resultType === "TIMEOUT") {
+          statusPill.className = "text-center py-2.5 px-3 rounded-xl text-xs font-extrabold bg-rose-500/20 border border-rose-400/40 text-rose-300";
+          statusPill.textContent = `⌛ TERTAMPIL DI PROYEKTOR: WAKTU HABIS (+0 POIN)`;
+        } else {
+          statusPill.className = "text-center py-2.5 px-3 rounded-xl text-xs font-extrabold bg-rose-500/20 border border-rose-400/40 text-rose-300";
+          statusPill.textContent = `❌ TERTAMPIL DI PROYEKTOR: SALAH (+0 POIN)`;
+        }
+
+        if (rRes.hasRemainingQuestions === false) {
+          proceedBtn.textContent = "🏁 SELESAI & LIHAT KLASEMEN AKHIR";
+        } else {
+          const nextTeamObj = teams[rRes.nextTeamIndex] || teams[0];
+          proceedBtn.textContent = `➡️ LANJUT KE GILIRAN ${nextTeamObj.name}`;
+        }
+      } else {
+        judgeGroup.classList.remove("hidden");
+        nextBox.classList.add("hidden");
+      }
+    }
+
+    // =========================================================
+    // F. MODAL QR CODE PROYEKTOR
+    // =========================================================
+    function getProjectorUrl() {
+      return new URL("./proyektor/tampilan.html", window.location.href).href;
+    }
+
+    function openQrModal() {
+      const url = getProjectorUrl();
+      document.getElementById("projectorUrlInput").value = url;
+      document.getElementById("qrImage").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}`;
+      document.getElementById("qrModal").classList.remove("hidden");
+    }
+
+    function closeQrModal() {
+      document.getElementById("qrModal").classList.add("hidden");
+    }
+
+    function copyProjectorLink() {
+      const inp = document.getElementById("projectorUrlInput");
+      inp.select();
+      navigator.clipboard.writeText(inp.value);
+      alert("Link layar proyektor berhasil disalin!");
+    }
+
+    checkAuth();
+  </script>
+</body>
+</html>
