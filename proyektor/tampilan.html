@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proyektor — Game 1: Civic Mystery Box (Babak Final)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./boxes3d.css" />
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="../config.js"></script>
+  <script src="./sfx.js"></script>
+  <script src="./boxes3d.js"></script>
+</head>
+<body class="flex flex-col justify-between h-screen w-screen p-5 md:p-7 select-none relative overflow-hidden">
+
+  <!-- Cahaya Ambient Navy-Gold Halus -->
+  <div class="navy-ambient-glow"></div>
+
+  <!-- PILL PENGAKTIF AUDIO GLOBAL -->
+  <button id="globalAudioBanner" type="button" onclick="enableStageAudio(event)"
+    class="fixed top-5 left-5 z-50 px-4 py-2 rounded-full bg-rose-600/95 hover:bg-rose-500 active:scale-95 border border-rose-300/60 text-white font-extrabold text-xs tracking-wide shadow-lg flex items-center gap-2 cursor-pointer transition">
+    <span id="audioBannerIcon">🔇</span>
+    <span id="audioBannerText">Klik Layar untuk Aktifkan Audio</span>
+  </button>
+
+  <!-- TOMBOL FULLSCREEN MINIMALIS (STANDBY & PERSIAPAN) -->
+  <button id="minimalFullscreenBtn" onclick="toggleFullscreen(event)" title="Fullscreen"
+    class="fixed top-5 right-5 z-30 w-11 h-11 rounded-xl bg-[#0b1736]/80 hover:bg-[#132552] border border-amber-400/20 text-slate-300 hover:text-amber-300 flex items-center justify-center transition-all duration-300">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+    </svg>
+  </button>
+
+  <!-- HEADER PANGGUNG -->
+  <header id="stageHeader" class="hidden relative z-10 flex items-center justify-between pb-1.5 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <span id="connDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 opacity-80" title="Status Koneksi Live"></span>
+      <span class="text-xs font-extrabold tracking-[0.22em] text-slate-300 uppercase">
+        CIVIC MYSTERY BOX
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2.5 ml-auto">
+      <!-- Pill Timer Sesi / Rekapitulasi -->
+      <div id="headerSessionTimerPill" class="hidden items-center gap-2 px-4 py-1.5 rounded-full bg-[#091533]/95 border border-amber-400/35">
+        <span id="headerSessionPhaseLabel" class="text-[11px] font-extrabold tracking-widest text-slate-400 uppercase">WAKTU SESI</span>
+        <span id="headerSessionClock" class="font-clock text-sm font-bold text-[#f6e08d]">30:00</span>
+      </div>
+
+      <button onclick="toggleFullscreen(event)"
+        class="px-4 py-1.5 rounded-full bg-[#0d1936]/90 hover:bg-[#152652] border border-slate-600/50 text-slate-200 font-semibold text-xs transition">
+        ⛶ Fullscreen
+      </button>
+
+      <div id="stageBadge" class="px-4 py-1.5 rounded-full bg-[#1c2333]/90 border border-amber-400/35 text-amber-300 font-extrabold text-xs tracking-widest uppercase">
+        BABAK FINAL • GAME 1
+      </div>
+    </div>
+  </header>
+
+  <!-- OVERLAY HITUNG MUNDUR FULLSCREEN BLUR (1, 2, 3, MULAI!) -->
+  <div id="countdownOverlay" class="hidden fixed inset-0 z-40 countdown-blur-backdrop flex flex-col items-center justify-center">
+    <div id="countdownSubtitle" class="text-xs md:text-sm uppercase tracking-[0.35em] text-amber-300/90 font-bold mb-4">
+      BERSIAP MEMASUKI SOAL
+    </div>
+    <div id="countdownNumber" class="font-display text-8xl md:text-[10.5rem] font-black gold-hero-text leading-none animate-countdown-pop">
+      1
+    </div>
+  </div>
+
+  <!-- OVERLAY MODAL HASIL JAWABAN (JAWABAN BENAR! / JAWABAN SALAH! / WAKTU HABIS!) -->
+  <div id="answerResultOverlay" class="hidden fixed inset-0 z-30 result-modal-backdrop flex items-center justify-center p-6 pointer-events-none">
+    <!-- Dirender otomatis oleh JavaScript -->
+  </div>
+
+  <!-- AREA KONTEN UTAMA -->
+  <main id="stageContainer" class="relative z-10 flex-1 flex flex-col items-center justify-center my-1.5 overflow-hidden">
+    <!-- Dirender otomatis oleh JavaScript -->
+  </main>
+
+  <!-- PAPAN SKOR PERMANEN 3 TIM (TAMPIL SAAT PAPAN UTAMA) -->
+  <footer id="leaderboardFooter" class="hidden relative z-10 shrink-0 pt-2">
+    <!-- Dirender otomatis oleh JavaScript -->
+  </footer>
+
+  <script>
+    const cfg = window.APP_CONFIG;
+    firebase.initializeApp(cfg.FIREBASE_CONFIG);
+    const db = firebase.database();
+
+    let questionBankByPacket = {
+      "PAKET A": {},
+      "PAKET B": {},
+      "PAKET C": {}
+    };
+    let currentState = null;
+    let serverTimeOffset = 0;
+    let lastPlayedSfxId = null;
+    let lastCountdownId = null;
+    let lastResultOverlayKey = null;
+    let lastRenderedKey = null;
+    let lastLeaderboardKey = null;
+    let lastTickSoundKey = null;
+    let lastTimeUpKey = null;
+    let bannerDismissed = false;
+    const pageBootTime = Date.now();
+
+    function playStageSfx(type) {
+      try {
+        if (window.MatrixSFX && typeof window.MatrixSFX.play === "function") {
+          window.MatrixSFX.play(type);
+        }
+      } catch (e) {}
+    }
+
+    function confirmAudioReady(playTestChime = false) {
+      try {
+        if (window.MatrixSFX && typeof window.MatrixSFX.markActivated === "function") {
+          window.MatrixSFX.markActivated();
+        }
+      } catch (e) {}
+
+      if (playTestChime) {
+        playStageSfx("testAudio");
+      }
+
+      if (bannerDismissed) return;
+      bannerDismissed = true;
+
+      const banner = document.getElementById("globalAudioBanner");
+      const icon = document.getElementById("audioBannerIcon");
+      const text = document.getElementById("audioBannerText");
+      if (banner && icon && text) {
+        banner.className = "fixed top-5 left-5 z-50 px-4 py-2 rounded-full bg-emerald-600/95 border border-emerald-300/60 text-white font-extrabold text-xs tracking-wide shadow-lg flex items-center gap-2 transition";
+        icon.textContent = "🔊";
+        text.textContent = "Audio Panggung Aktif";
+        setTimeout(() => {
+          banner.style.display = "none";
+        }, 1600);
+      }
+    }
+
+    function enableStageAudio(e) {
+      if (e) e.stopPropagation();
+      confirmAudioReady(true);
+    }
+
+    document.addEventListener("click", () => {
+      if (!bannerDismissed) {
+        confirmAudioReady(true);
+      }
+    });
+
+    db.ref(".info/serverTimeOffset").on("value", (snap) => {
+      serverTimeOffset = snap.val() || 0;
+    });
+
+    function getServerNow() {
+      return Date.now() + serverTimeOffset;
+    }
+
+    function getExactRemainingSeconds(timer) {
+      if (!timer) return 0;
+      if (timer.running && timer.endTime) {
+        const msLeft = Math.max(0, Number(timer.endTime) - getServerNow());
+        return Math.ceil(msLeft / 1000);
+      }
+      return Math.max(0, Number(timer.remaining) || 0);
+    }
+
+    function toggleFullscreen(e) {
+      if (e) e.stopPropagation();
+      confirmAudioReady(false);
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      const mins = String(Math.floor(s / 60)).padStart(2, "0");
+      const secs = String(s % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    // 1. Dengarkan Bank Soal 30 Kotak (PAKET A, PAKET B, PAKET C)
+    db.ref(cfg.GAME_RULES.CARDS_PATH).on("value", (snap) => {
+      const val = snap.val();
+      if (val && val.byPacket) {
+        questionBankByPacket = {
+          "PAKET A": val.byPacket["PAKET A"] || {},
+          "PAKET B": val.byPacket["PAKET B"] || {},
+          "PAKET C": val.byPacket["PAKET C"] || {}
+        };
+        if (currentState && currentState.view === "MAIN_BOARD") {
+          lastRenderedKey = null;
+          renderStage(currentState);
+        }
+      }
+    });
+
+    // 2. Status Koneksi Firebase
+    db.ref(".info/connected").on("value", (snap) => {
+      const dot = document.getElementById("connDot");
+      if (!dot) return;
+      dot.className = snap.val() === true
+        ? "w-2.5 h-2.5 rounded-full bg-emerald-400 opacity-80"
+        : "w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping";
+    });
+
+    // 3. Dengarkan Live State Permainan
+    db.ref(cfg.GAME_RULES.STATE_PATH).on("value", (snap) => {
+      const state = snap.val();
+      if (!state) {
+        renderDefaultStandby();
+        return;
+      }
+
+      if (state.reloadCommand && state.reloadCommand > pageBootTime) {
+        window.location.reload();
+        return;
+      }
+
+      if (state.sfxEvent && state.sfxEvent.id) {
+        if (lastPlayedSfxId === null) {
+          lastPlayedSfxId = state.sfxEvent.id;
+        } else if (state.sfxEvent.id !== lastPlayedSfxId) {
+          lastPlayedSfxId = state.sfxEvent.id;
+          playStageSfx(state.sfxEvent.type);
+        }
+      }
+
+      const cd = state.countdownOverlay;
+      const overlay = document.getElementById("countdownOverlay");
+      const subEl = document.getElementById("countdownSubtitle");
+      const numEl = document.getElementById("countdownNumber");
+      if (cd && cd.active && cd.label) {
+        overlay.classList.remove("hidden");
+        if (cd.subtitle) {
+          subEl.classList.remove("hidden");
+          subEl.textContent = cd.subtitle;
+        } else {
+          subEl.classList.add("hidden");
+        }
+        if (lastCountdownId !== cd.id) {
+          lastCountdownId = cd.id;
+          numEl.classList.remove("animate-countdown-pop");
+          void numEl.offsetWidth;
+          numEl.textContent = cd.label;
+          numEl.classList.add("animate-countdown-pop");
+        }
+      } else {
+        overlay.classList.add("hidden");
+      }
+
+      currentState = state;
+      updateChromeVisibility(state);
+      renderAnswerResultOverlay(state);
+      renderStage(state);
+      renderLeaderboard(state);
+      updateTimersInPlace(state);
+    });
+
+    // 4. Loop Lokal 100ms untuk Update Jam Presisi
+    setInterval(() => {
+      if (currentState) {
+        updateTimersInPlace(currentState);
+      }
+    }, 100);
+
+    function updateChromeVisibility(state) {
+      const isCleanFullCanvas = ["STANDBY", "PREPARATION"].includes(state.view);
+      const isMainBoard = state.view === "MAIN_BOARD";
+      const header = document.getElementById("stageHeader");
+      const minBtn = document.getElementById("minimalFullscreenBtn");
+      const footer = document.getElementById("leaderboardFooter");
+      const stageBadge = document.getElementById("stageBadge");
+      const sessionTimerPill = document.getElementById("headerSessionTimerPill");
+      const sessionPhaseLabel = document.getElementById("headerSessionPhaseLabel");
+
+      if (stageBadge) {
+        stageBadge.textContent = `${state.stageLabel || "BABAK FINAL"} • GAME 1`;
+      }
+
+      if (isCleanFullCanvas) {
+        header.classList.add("hidden");
+        minBtn.classList.remove("hidden");
+      } else {
+        header.classList.remove("hidden");
+        minBtn.classList.add("hidden");
+      }
+
+      if (sessionTimerPill && sessionPhaseLabel) {
+        if (state.view === "MAIN_BOARD" || state.view === "SCORE_CHART") {
+          sessionTimerPill.classList.remove("hidden");
+          sessionTimerPill.classList.add("flex");
+          sessionPhaseLabel.textContent = state.view === "SCORE_CHART" ? "WAKTU REKAP" : "WAKTU SESI";
+        } else {
+          sessionTimerPill.classList.add("hidden");
+          sessionTimerPill.classList.remove("flex");
+        }
+      }
+
+      if (isMainBoard) {
+        footer.classList.remove("hidden");
+      } else {
+        footer.classList.add("hidden");
+      }
+    }
+
+    function renderAnswerResultOverlay(state) {
+      const overlay = document.getElementById("answerResultOverlay");
+      const rRes = state.resultOverlay;
+      const shouldShow = state.view === "MAIN_BOARD" && Boolean(rRes && rRes.evaluated);
+
+      if (!shouldShow) {
+        overlay.classList.add("hidden");
+        overlay.innerHTML = "";
+        lastResultOverlayKey = null;
+        return;
+      }
+
+      const isCorrect = Boolean(rRes.isCorrect);
+      const isTimeout = Boolean(rRes.isTimeout) || rRes.resultType === "TIMEOUT";
+      const points = Number(rRes.points) || 0;
+      const headline = rRes.headline || (isCorrect ? "JAWABAN BENAR!" : (isTimeout ? "WAKTU HABIS!" : "JAWABAN SALAH!"));
+
+      const key = JSON.stringify({
+        teamName: rRes.teamName,
+        boxNum: rRes.boxNum,
+        isCorrect,
+        isTimeout,
+        headline,
+        points
+      });
+
+      if (key === lastResultOverlayKey) return;
+      lastResultOverlayKey = key;
+
+      overlay.classList.remove("hidden");
+
+      if (isCorrect) {
+        overlay.innerHTML = `
+          <div class="result-modal-correct animate-result-modal w-full max-w-2xl rounded-[1.75rem] px-10 py-12 md:px-14 md:py-14 text-center">
+            <svg class="w-12 h-12 text-emerald-300 mx-auto mb-3 drop-shadow-[0_0_14px_rgba(110,231,183,0.55)]" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2L12 1Z" />
+            </svg>
+
+            <h2 class="font-display text-4xl sm:text-5xl md:text-[3.35rem] font-black text-emerald-200 tracking-[0.06em] uppercase leading-none drop-shadow-[0_4px_20px_rgba(16,185,129,0.35)]">
+              ${headline}
+            </h2>
+
+            <div class="mt-4 text-xl md:text-2xl font-extrabold text-emerald-50 tracking-[0.14em] uppercase">
+              +${points} POIN • ${rRes.teamName}
+            </div>
+          </div>
+        `;
+      } else {
+        overlay.innerHTML = `
+          <div class="result-modal-wrong animate-result-modal w-full max-w-2xl rounded-[1.75rem] px-10 py-12 md:px-14 md:py-14 text-center">
+            <svg class="w-12 h-12 text-rose-300 mx-auto mb-3 drop-shadow-[0_0_14px_rgba(253,164,175,0.55)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
+              <path d="M6 6L18 18M18 6L6 18" />
+            </svg>
+
+            <h2 class="font-display text-4xl sm:text-5xl md:text-[3.35rem] font-black text-rose-200 tracking-[0.06em] uppercase leading-none drop-shadow-[0_4px_20px_rgba(244,63,94,0.35)]">
+              ${headline}
+            </h2>
+
+            <div class="mt-4 text-xl md:text-2xl font-extrabold text-rose-50 tracking-[0.14em] uppercase">
+              0 POIN (SOAL HANGUS)
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function getStandbyMarkup() {
+      return `
+        <div class="relative flex flex-col items-center justify-center text-center px-6">
+          <div class="absolute w-[36rem] h-[36rem] rounded-full bg-amber-400/10 blur-3xl animate-aura-loop pointer-events-none"></div>
+          <div class="animate-standby-loop relative z-10">
+            <div class="font-display text-lg md:text-2xl font-bold text-[#dfb24c] uppercase mb-3 animate-standby-subtitle">
+              BABAK FINAL • GAME 1
+            </div>
+            <h1 class="font-display text-5xl sm:text-7xl md:text-8xl font-black tracking-[0.10em] gold-shimmer-text leading-tight">
+              CIVIC MYSTERY BOX
+            </h1>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDefaultStandby() {
+      document.getElementById("stageHeader").classList.add("hidden");
+      document.getElementById("leaderboardFooter").classList.add("hidden");
+      document.getElementById("minimalFullscreenBtn").classList.remove("hidden");
+      document.getElementById("stageContainer").innerHTML = getStandbyMarkup();
+    }
+
+    function updateTimersInPlace(state) {
+      // 1. Update Session Timer di Header (Main Board / Recap)
+      const sTimer = state.sessionTimer || { remaining: 180, running: false, duration: 180 };
+      const sRem = getExactRemainingSeconds(sTimer);
+      const sIsCritical = sTimer.running && sRem > 0 && sRem <= 10;
+
+      const headerSessionClock = document.getElementById("headerSessionClock");
+      if (headerSessionClock && (state.view === "MAIN_BOARD" || state.view === "SCORE_CHART")) {
+        headerSessionClock.textContent = formatTime(sRem);
+        headerSessionClock.className = `font-clock text-sm font-bold ${sIsCritical ? 'timer-critical' : 'text-[#f6e08d]'}`;
+      }
+
+      // 2. Update Answer Timer (00:30 saat soal sudah masuk)
+      const aTimer = state.answerTimer || { remaining: 30, running: false, duration: 30 };
+      const aRem = getExactRemainingSeconds(aTimer);
+      const aDur = Number(aTimer.duration) || 30;
+      const aIsRunning = Boolean(aTimer.running) && aRem > 0;
+      const aIsCritical = aIsRunning && aRem <= 5;
+      const isEvaluated = Boolean(state.resultOverlay && state.resultOverlay.evaluated);
+      const isQuestionActive = Boolean(state.questionActive);
+
+      const liveAnswerClock = document.getElementById("liveAnswerClock");
+      if (liveAnswerClock && state.view === "MAIN_BOARD" && state.selectedBox && isQuestionActive && !isEvaluated) {
+        liveAnswerClock.textContent = formatTime(aRem);
+        liveAnswerClock.className = `font-clock text-5xl sm:text-6xl md:text-7xl font-bold leading-none tracking-wider ${aCritical ? 'timer-critical' : 'gold-clock-text'}`;
+      }
+
+      const answerStatusText = document.getElementById("answerTimerStatusText");
+      if (answerStatusText && state.view === "MAIN_BOARD" && state.selectedBox && isQuestionActive) {
+        if (aRem === 0) {
+          answerStatusText.textContent = "WAKTU MENJAWAB HABIS";
+        } else if (aIsRunning) {
+          answerStatusText.textContent = "WAKTU DISKUSI & JAWAB BERJALAN";
+        } else if (aRem < aDur) {
+          answerStatusText.textContent = "TIMER DIJEDA";
+        } else {
+          answerStatusText.textContent = "SILAKAN BERDISKUSI & MENJAWAB";
+        }
+      }
+
+      // 3. Efek Suara Detak 5 Detik Terakhir & Waktu Habis (Answer Timer)
+      if (aTimer.running && aTimer.endTime && state.view === "MAIN_BOARD" && state.selectedBox && isQuestionActive) {
+        if (aRem > 0 && aRem <= 5) {
+          const tickKey = `ans_${aTimer.endTime}_${aRem}`;
+          if (lastTickSoundKey !== tickKey) {
+            lastTickSoundKey = tickKey;
+            playStageSfx("tick");
+          }
+        } else if (aRem === 0) {
+          const upKey = `ans_${aTimer.endTime}`;
+          if (lastTimeUpKey !== upKey) {
+            lastTimeUpKey = upKey;
+            playStageSfx("timeUp");
+          }
+        }
+      }
+    }
+
+    function renderStage(state) {
+      const container = document.getElementById("stageContainer");
+      const teams = (state.teams || []).slice(0, 3);
+      const activeIdx = state.activeTeamIndex || 0;
+      const activeTeam = teams[activeIdx] || {
+        name: "TIM MARIZEL",
+        boardCode: "PAKET A",
+        score: 0,
+        questionsLeft: 10,
+        boxes: {}
+      };
+      const selectedBoxNum = state.selectedBox ? Number(state.selectedBox) : null;
+      const isQuestionActive = Boolean(state.questionActive);
+      const showQuestion = state.showQuestionOnProjector !== false;
+
+      const renderKey = JSON.stringify({
+        view: state.view,
+        activeIdx,
+        activeTeamName: activeTeam.name,
+        activeBoardCode: activeTeam.boardCode,
+        boxes: activeTeam.boxes,
+        selectedBoxNum,
+        isQuestionActive,
+        showQuestion,
+        hasQuestions: Object.keys(questionBankByPacket[activeTeam.boardCode] || {}).length,
+        scores: teams.map(t => `${t.name}:${t.score}:${t.questionsLeft}`)
+      });
+
+      if (renderKey === lastRenderedKey) {
+        updateTimersInPlace(state);
+        return;
+      }
+      lastRenderedKey = renderKey;
+
+      // 1. FASE STANDBY
+      if (state.view === "STANDBY") {
+        container.innerHTML = getStandbyMarkup();
+        return;
+      }
+
+      // 2. REVISI 1: FASE PERSIAPAN SUPER CLEAN (HANYA KATA "PERSIAPAN")
+      if (state.view === "PREPARATION") {
+        container.innerHTML = `
+          <div class="relative flex items-center justify-center text-center px-6">
+            <div class="absolute w-[34rem] h-[34rem] rounded-full bg-amber-400/12 blur-3xl animate-aura-loop pointer-events-none"></div>
+            <div class="animate-prep-loop relative z-10">
+              <h1 class="font-display text-6xl sm:text-7xl md:text-[6.75rem] font-black tracking-[0.18em] gold-shimmer-text leading-none">
+                PERSIAPAN
+              </h1>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 3. PAPAN UTAMA CIVIC MYSTERY BOX (KOTAK 3D 5x2 + FOKUS SOAL SETELAH 1,2,3, MULAI!)
+      if (state.view === "MAIN_BOARD") {
+        const packetCode = activeTeam.boardCode || "PAKET A";
+        const boxesMap = activeTeam.boxes || {};
+        const boxMax = cfg.GAME_RULES.BOXES_PER_TEAM;
+
+        let availCount = 0;
+        for (let i = 1; i <= boxMax; i++) {
+          if ((boxesMap[String(i)] || "AVAILABLE") === "AVAILABLE") availCount++;
+        }
+
+        // Render 10 Kotak 3D melalui modul boxes3d.js
+        const gridHtml = window.MatrixBoxes3D.renderBoardGrid({
+          boxesMap,
+          selectedBoxNum,
+          boxMax
+        });
+
+        // Overlay Fokus Soal HANYA muncul setelah hitungan 1, 2, 3, MULAI! (isQuestionActive === true)
+        let focusModalHtml = "";
+        if (selectedBoxNum && isQuestionActive) {
+          const packetQuestions = questionBankByPacket[packetCode] || {};
+          const qObj = packetQuestions[String(selectedBoxNum)];
+          const aTimer = state.answerTimer || { remaining: 30, running: false, duration: 30 };
+          const aRem = getExactRemainingSeconds(aTimer);
+          const aCritical = aTimer.running && aRem > 0 && aRem <= 5;
+          const formattedSel = String(selectedBoxNum).padStart(2, "0");
+
+          const questionDisplayHtml = showQuestion
+            ? `<p class="text-xl sm:text-2xl md:text-[1.75rem] font-bold text-white leading-relaxed">${qObj ? qObj.pertanyaan : "Data soal belum disinkronkan dari Google Sheets."}</p>`
+            : `<p class="text-xl sm:text-2xl font-extrabold text-amber-200/90 tracking-wide uppercase">PERTANYAAN DIBACAKAN SECARA LANTANG OLEH DEWAN JURI</p>`;
+
+          focusModalHtml = `
+            <div class="absolute inset-0 z-20 bg-[#030816]/85 backdrop-blur-sm flex items-center justify-center p-3 md:p-5 animate-reveal">
+              <div class="question-focus-panel w-full max-w-5xl rounded-[2rem] p-6 md:p-9 flex flex-col justify-between gap-5">
+                <!-- Header Fokus Kotak -->
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-400/20 pb-4">
+                  <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="px-4 py-1.5 rounded-xl bg-[#dfb24c] text-[#040a18] font-clock font-black text-sm md:text-base tracking-wider">
+                      KOTAK #${formattedSel}
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-xl bg-[#0e1e45] border border-amber-400/30 text-[#f6e08d] font-extrabold text-xs md:text-sm tracking-widest uppercase">
+                      ${packetCode}
+                    </span>
+                    <span class="px-3.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300 font-bold text-xs md:text-sm uppercase">
+                      ${qObj ? qObj.kategori : "Wawasan Kebangsaan"}
+                    </span>
+                  </div>
+
+                  <div class="text-right">
+                    <div class="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400">GILIRAN MENJAWAB</div>
+                    <div class="text-base md:text-xl font-black text-white uppercase">${activeTeam.name}</div>
+                  </div>
+                </div>
+
+                <!-- Isi Pertanyaan -->
+                <div class="min-h-[135px] md:min-h-[165px] flex items-center justify-center text-center px-3 md:px-6">
+                  ${questionDisplayHtml}
+                </div>
+
+                <!-- Footer Timer Jawab 30 Detik -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#040a18]/90 border border-amber-400/30 rounded-2xl px-6 py-4">
+                  <div class="text-center sm:text-left">
+                    <div id="answerTimerStatusText" class="text-xs md:text-sm font-extrabold uppercase tracking-[0.22em] text-[#dfb24c]">
+                      ${aRem === 0 ? "WAKTU MENJAWAB HABIS" : (aTimer.running ? "WAKTU DISKUSI & JAWAB BERJALAN" : "SILAKAN BERDISKUSI & MENJAWAB")}
+                    </div>
+                    <div class="text-[11px] text-slate-400 font-semibold mt-0.5">
+                      Sistem Non-Rebutan • Tanpa Lempar Soal (+100 Poin Jika Benar)
+                    </div>
+                  </div>
+
+                  <div id="liveAnswerClock" class="font-clock text-5xl sm:text-6xl md:text-7xl font-bold leading-none tracking-wider ${aCritical ? 'timer-critical' : 'gold-clock-text'}">
+                    ${formatTime(aRem)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        container.innerHTML = `
+          <div class="relative w-full h-full max-w-[96rem] px-1 flex flex-col">
+            <!-- Bar Identitas Tim & Papan Aktif -->
+            <div class="navy-panel rounded-2xl px-5 py-3 mb-2.5 flex items-center justify-between shrink-0 animate-reveal">
+              <div class="flex items-center gap-3.5">
+                <span class="px-3.5 py-1.5 rounded-xl bg-[#dfb24c] text-[#040a18] font-black text-xs md:text-sm tracking-wider uppercase">
+                  ${packetCode}
+                </span>
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-[0.28em] text-slate-400">GILIRAN PAPAN SOAL</div>
+                  <div class="text-lg md:text-2xl font-black text-white tracking-wide uppercase leading-tight">${activeTeam.name}</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3">
+                ${selectedBoxNum && !isQuestionActive ? `
+                  <span class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-[#f6e08d] text-xs font-black tracking-wider animate-pulse">
+                    KOTAK #${String(selectedBoxNum).padStart(2, "0")} TERBUKA • JURI MEMBACA SOAL
+                  </span>
+                ` : ""}
+                <span class="hidden sm:inline-block px-3.5 py-1.5 rounded-xl bg-[#040a18] border border-slate-700 text-xs font-extrabold text-slate-300 tracking-wider">
+                  SISA KOTAK: <span class="text-[#f6e08d]">${availCount} / ${boxMax}</span>
+                </span>
+                <span class="px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[#f6e08d] text-xs font-extrabold tracking-widest uppercase">
+                  NON-REBUTAN
+                </span>
+              </div>
+            </div>
+
+            <!-- Grid 5 Kolom x 2 Baris (Kotak 3D 01 - 10) -->
+            <div class="board-3d-grid flex-1 grid grid-cols-5 grid-rows-2 gap-3 min-h-0">
+              ${gridHtml}
+            </div>
+
+            <!-- Overlay Fokus Soal (Masuk Setelah Hitungan 1, 2, 3, MULAI!) -->
+            ${focusModalHtml}
+          </div>
+        `;
+        return;
+      }
+
+      // 4. REKAPITULASI SKOR (DIAGRAM BATANG 3 TIM — 07:00)
+      if (state.view === "SCORE_CHART") {
+        const maxRef = Math.max(cfg.GAME_RULES.MAX_SCORE || 1000, ...teams.map(t => Number(t.score) || 0));
+        const highestScore = Math.max(...teams.map(t => Number(t.score) || 0));
+        const boxMax = cfg.GAME_RULES.BOXES_PER_TEAM;
+
+        container.innerHTML = `
+          <div class="w-full max-w-5xl px-4 animate-reveal flex flex-col items-center">
+            <div class="text-center mb-5">
+              <div class="text-xs font-extrabold uppercase tracking-[0.35em] text-[#dfb24c] mb-1.5">
+                BABAK FINAL • GAME 1: CIVIC MYSTERY BOX
+              </div>
+              <h2 class="font-display text-4xl md:text-5xl font-black gold-hero-text tracking-wider">
+                REKAPITULASI SKOR
+              </h2>
+            </div>
+
+            <div class="w-full navy-panel rounded-[2rem] p-7 md:p-10 relative">
+              <div class="grid grid-cols-3 max-w-4xl gap-8 md:gap-12 mx-auto items-end">
+                ${teams.map((t, idx) => {
+                  const score = Number(t.score) || 0;
+                  const isLeader = highestScore > 0 && score === highestScore;
+                  const targetPct = score <= 0 ? 4 : Math.max(10, Math.min(100, Math.round((score / maxRef) * 100)));
+                  const qLeft = typeof t.questionsLeft === "number" ? t.questionsLeft : boxMax;
+                  const answeredCount = Math.max(0, boxMax - qLeft);
+
+                  return `
+                    <div class="flex flex-col items-center">
+                      <div id="chartScoreNum_${idx}" class="font-clock text-4xl md:text-5xl font-bold mb-3 ${isLeader ? 'text-[#f6e08d]' : 'text-white'}">
+                        0
+                      </div>
+
+                      <div class="score-bar-track w-24 md:w-32 h-52 md:h-60 rounded-2xl p-2 flex items-end justify-center relative overflow-hidden">
+                        <div id="chartBarFill_${idx}"
+                          data-target-height="${targetPct}%"
+                          style="height: 4%;"
+                          class="w-full rounded-xl ${isLeader ? 'score-bar-fill-leader' : 'score-bar-fill-normal'}">
+                        </div>
+                      </div>
+
+                      <div class="mt-4 text-center">
+                        <div class="inline-block px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest mb-1 ${isLeader ? 'bg-[#dfb24c] text-[#040a18]' : 'bg-[#0e1e45] text-slate-400'}">
+                          ${isLeader ? `★ UNGGUL • ${t.boardCode}` : `${t.boardCode}`}
+                        </div>
+                        <div class="text-lg md:text-2xl font-black text-white uppercase tracking-wide">
+                          ${t.name}
+                        </div>
+                        <div class="text-xs text-slate-400 font-semibold mt-0.5">
+                          ${answeredCount} / ${boxMax} Kotak Selesai
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            teams.forEach((t, idx) => {
+              const barEl = document.getElementById(`chartBarFill_${idx}`);
+              const numEl = document.getElementById(`chartScoreNum_${idx}`);
+              const targetScore = Number(t.score) || 0;
+              if (barEl) barEl.style.height = barEl.getAttribute("data-target-height");
+              if (numEl) animateNumberCount(numEl, 0, targetScore, 950);
+            });
+          }, 80);
+        });
+        return;
+      }
+
+      // 5. KLASEMEN AKHIR (FINISHED)
+      if (state.view === "FINISHED") {
+        const sorted = [...teams].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+        container.innerHTML = `
+          <div class="w-full max-w-4xl text-center animate-reveal px-4">
+            <div class="inline-block px-5 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[#f6e08d] text-xs font-extrabold tracking-[0.28em] uppercase mb-3">
+              BABAK FINAL • SELURUH KOTAK SELESAI
+            </div>
+            <h2 class="font-display text-4xl md:text-5xl font-black gold-hero-text mb-7">
+              KLASEMEN AKHIR CIVIC MYSTERY BOX
+            </h2>
+            <div class="space-y-3.5">
+              ${sorted.map((t, idx) => `
+                <div class="flex items-center justify-between px-8 py-5 rounded-2xl ${idx === 0 ? 'team-card-active' : 'team-card-clean'}">
+                  <div class="flex items-center gap-5 text-left">
+                    <span class="w-12 h-12 rounded-xl flex items-center justify-center font-black text-xl ${idx === 0 ? 'bg-[#dfb24c] text-[#040a18]' : 'bg-[#0e1e45] text-slate-300'}">
+                      #${idx + 1}
+                    </span>
+                    <div>
+                      <div class="text-[11px] font-extrabold uppercase tracking-widest text-[#dfb24c]">${t.boardCode}</div>
+                      <div class="text-2xl md:text-3xl font-black text-white uppercase">${t.name}</div>
+                    </div>
+                  </div>
+                  <div class="font-clock text-4xl md:text-5xl font-bold text-[#f6e08d]">
+                    ${t.score} <span class="text-base font-sans font-bold text-slate-400">POIN</span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function animateNumberCount(el, start, end, duration) {
+      if (end === start) {
+        el.textContent = end;
+        return;
+      }
+      const startTime = performance.now();
+      function step(now) {
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = Math.round(start + (end - start) * eased);
+        if (progress < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    // Papan Skor Bawah 3 Tim (Tampil Saat MAIN_BOARD)
+    function renderLeaderboard(state) {
+      const footer = document.getElementById("leaderboardFooter");
+      if (state.view !== "MAIN_BOARD") {
+        footer.innerHTML = "";
+        lastLeaderboardKey = null;
+        return;
+      }
+
+      const teams = (state.teams || []).slice(0, 3);
+      const activeIdx = state.activeTeamIndex || 0;
+      const boxMax = cfg.GAME_RULES.BOXES_PER_TEAM;
+
+      const lbKey = JSON.stringify({
+        view: state.view,
+        activeIdx,
+        teams
+      });
+      if (lbKey === lastLeaderboardKey) return;
+      lastLeaderboardKey = lbKey;
+
+      footer.innerHTML = `
+        <div class="grid grid-cols-3 max-w-[96rem] gap-4 mx-auto px-1">
+          ${teams.map((team, idx) => {
+            const isActive = idx === activeIdx;
+            const boxesMap = team.boxes || {};
+
+            let pipsHtml = "";
+            let availCount = 0;
+            for (let i = 1; i <= boxMax; i++) {
+              const st = boxesMap[String(i)] || "AVAILABLE";
+              let pipClass = "bg-slate-700/80";
+              if (st === "AVAILABLE") {
+                availCount++;
+                pipClass = isActive ? "bg-[#dfb24c]" : "bg-slate-600";
+              } else if (st === "CORRECT") {
+                pipClass = "bg-emerald-400";
+              } else {
+                pipClass = "bg-rose-500";
+              }
+              pipsHtml += `<span class="w-2.5 h-1.5 rounded-full ${pipClass}"></span>`;
+            }
+
+            return `
+              <div class="${isActive ? 'team-card-active' : 'team-card-clean'} rounded-2xl px-5 py-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 mb-0.5">
+                    <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-300/90">${team.boardCode}</span>
+                    ${isActive ? '<span class="px-2 py-0.5 rounded bg-[#dfb24c] text-[#040a18] text-[9px] font-black uppercase tracking-wider">GILIRAN</span>' : ''}
+                  </div>
+                  <div class="text-base md:text-lg font-extrabold text-white tracking-wide uppercase truncate">${team.name}</div>
+                  <div class="flex items-center gap-1 mt-1.5" title="Sisa Kotak Tersedia: ${availCount}/${boxMax}">
+                    ${pipsHtml}
+                    <span class="text-[10px] font-bold text-slate-400 ml-1">${availCount}/${boxMax}</span>
+                  </div>
+                </div>
+                <div class="font-clock text-3xl md:text-4xl font-bold shrink-0 ${isActive ? 'text-[#f6e08d]' : 'text-[#dfb24c]'}">
+                  ${team.score}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>

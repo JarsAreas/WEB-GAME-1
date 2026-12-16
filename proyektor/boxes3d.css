@@ -1,0 +1,292 @@
+/* =========================================================
+   Komponen Kotak 3D Realistis — Civic Mystery Box (5x2)
+   Pure CSS 3D Hardware-Accelerated (Ringan & 60fps)
+   ========================================================= */
+
+.board-3d-grid {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+}
+
+@keyframes box3dDealIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, -40px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes box3dIdleHover {
+  0%, 100% {
+    transform: rotateX(12deg) rotateY(-8deg) translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: rotateX(14deg) rotateY(-5deg) translate3d(0, -5px, 4px);
+  }
+}
+
+.box3d-cell {
+  perspective: 950px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.65rem;
+  animation: box3dDealIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Wrapper Objek Kotak 3D */
+.real-box-3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 230px;
+  max-height: 195px;
+  transform-style: preserve-3d;
+  transform: rotateX(12deg) rotateY(-8deg);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.real-box-3d.is-available {
+  animation: box3dIdleHover 4.8s ease-in-out infinite;
+}
+
+.real-box-3d.is-selected {
+  animation: none;
+  transform: rotateX(16deg) rotateY(0deg) translate3d(0, -6px, 24px) scale(1.06);
+}
+
+/* Bayangan Lantai di Bawah Kotak */
+.box3d-floor-shadow {
+  position: absolute;
+  bottom: -12px;
+  left: 8%;
+  right: 2%;
+  height: 22px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 72%);
+  transform: rotateX(75deg) translateZ(-18px);
+  pointer-events: none;
+  transition: all 0.5s ease;
+}
+
+.is-selected .box3d-floor-shadow {
+  background: radial-gradient(ellipse at center, rgba(223, 178, 76, 0.42) 0%, rgba(0, 0, 0, 0) 74%);
+  bottom: -16px;
+}
+
+/* =========================================================
+   BADAN UTAMA KOTAK (DEPAN, SAMPING KANAN, ATAS)
+   ========================================================= */
+
+/* 1. Sisi Depan Kotak */
+.box3d-front {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.9rem;
+  transform: translateZ(18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 0.75rem;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* Garis Bingkai Sudut Emas seperti Peti Harta / Kotak Misteri */
+.box3d-front::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(246, 224, 141, 0.24);
+  pointer-events: none;
+}
+
+/* Kilau Diagonal Permukaan Kotak */
+.box3d-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(130deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 48%);
+  pointer-events: none;
+}
+
+/* 2. Sisi Samping Kanan (Memberi Ketebalan 3D Nyata) */
+.box3d-right-wall {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 0;
+  width: 34px;
+  border-radius: 0 0.65rem 0.65rem 0;
+  transform-origin: right center;
+  transform: translateZ(18px) rotateY(90deg);
+  backface-visibility: hidden;
+}
+
+/* 3. Permukaan Atas Kotak (Terlihat saat kotak miring) */
+.box3d-top-deck {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  right: 2px;
+  height: 34px;
+  border-radius: 0.65rem 0.65rem 0 0;
+  transform-origin: top center;
+  transform: translateZ(18px) rotateX(-90deg);
+  backface-visibility: hidden;
+}
+
+/* =========================================================
+   TUTUP KOTAK BERENGSEL (3D HINGED LID)
+   ========================================================= */
+.box3d-lid {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  height: 28%;
+  transform-origin: top center;
+  transform: translateZ(20px) rotateX(0deg);
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 5;
+}
+
+.box3d-lid-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.85rem 0.85rem 0.35rem 0.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(2, 6, 18, 0.65);
+}
+
+/* Kunci / Pengait Emas di Tengah Tutup Kotak */
+.box3d-clasp {
+  width: 26px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fff0b3 0%, #dfb24c 55%, #9c6f19 100%);
+  border: 1px solid #fef3c7;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+
+/* Saat Kotak Dipilih -> Tutup Kotak Terbuka ke Atas & Cahaya Emas Keluar */
+.is-selected .box3d-lid {
+  transform: translateZ(20px) rotateX(118deg);
+}
+
+.is-selected .box3d-clasp {
+  transform: scale(1.15);
+}
+
+.box3d-inner-radiance {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 36%;
+  background: radial-gradient(ellipse at top, rgba(254, 240, 138, 0.88) 0%, rgba(223, 178, 76, 0) 75%);
+  opacity: 0;
+  transform: translateZ(19px);
+  transition: opacity 0.55s ease;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.is-selected .box3d-inner-radiance {
+  opacity: 1;
+}
+
+/* =========================================================
+   TEMA WARNA TIAP STATUS KOTAK 3D
+   ========================================================= */
+
+/* STATUS: AVAILABLE (Tersedia) */
+.is-available .box3d-front {
+  background: linear-gradient(160deg, #13285c 0%, #091533 65%, #050c21 100%);
+  border: 1.5px solid rgba(223, 178, 76, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.is-available .box3d-right-wall {
+  background: linear-gradient(180deg, #091430 0%, #030817 100%);
+  border-right: 1px solid rgba(223, 178, 76, 0.35);
+}
+.is-available .box3d-top-deck {
+  background: linear-gradient(90deg, #1c387a 0%, #102352 100%);
+  border-top: 1px solid rgba(246, 224, 141, 0.45);
+}
+.is-available .box3d-lid-face {
+  background: linear-gradient(180deg, #1b3675 0%, #0e1f4a 100%);
+  border: 1.5px solid rgba(246, 224, 141, 0.65);
+}
+
+/* STATUS: SELECTED (Sedang Dibuka) */
+.is-selected .box3d-front {
+  background: linear-gradient(160deg, #274690 0%, #122454 65%, #08122e 100%);
+  border: 2px solid #f6e08d;
+  box-shadow: 0 0 38px rgba(223, 178, 76, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.is-selected .box3d-right-wall {
+  background: linear-gradient(180deg, #162a5e 0%, #070e24 100%);
+  border-right: 1.5px solid #dfb24c;
+}
+.is-selected .box3d-top-deck {
+  background: linear-gradient(90deg, #3559b0 0%, #1c3575 100%);
+}
+.is-selected .box3d-lid-face {
+  background: linear-gradient(180deg, #3255ab 0%, #19306b 100%);
+  border: 1.5px solid #fef08a;
+}
+
+/* STATUS: CORRECT (Benar +100) */
+.is-correct .box3d-front {
+  background: linear-gradient(160deg, #065f46 0%, #023b2c 70%, #01241b 100%);
+  border: 1.5px solid #34d399;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.28);
+}
+.is-correct .box3d-right-wall {
+  background: linear-gradient(180deg, #043b2c 0%, #011c14 100%);
+  border-right: 1px solid rgba(52, 211, 153, 0.4);
+}
+.is-correct .box3d-top-deck {
+  background: linear-gradient(90deg, #059669 0%, #047857 100%);
+}
+.is-correct .box3d-lid {
+  transform: translateZ(20px) rotateX(95deg);
+}
+.is-correct .box3d-lid-face {
+  background: linear-gradient(180deg, #059669 0%, #065f46 100%);
+  border: 1px solid #6ee7b7;
+}
+
+/* STATUS: WRONG / TIMEOUT (Hangus 0 Poin) */
+.is-burned {
+  opacity: 0.85;
+}
+.is-burned .box3d-front {
+  background: linear-gradient(160deg, #4c0d1e 0%, #2b0610 70%, #1a0309 100%);
+  border: 1.5px solid rgba(244, 63, 94, 0.5);
+}
+.is-burned .box3d-right-wall {
+  background: linear-gradient(180deg, #2e0611 0%, #140207 100%);
+  border-right: 1px solid rgba(244, 63, 94, 0.3);
+}
+.is-burned .box3d-top-deck {
+  background: linear-gradient(90deg, #6b1229 0%, #450a19 100%);
+}
+.is-burned .box3d-lid-face {
+  background: linear-gradient(180deg, #661127 0%, #3d0816 100%);
+  border: 1px solid rgba(251, 113, 133, 0.45);
+}
+.is-burned .box3d-clasp {
+  background: linear-gradient(180deg, #fda4af 0%, #e11d48 100%);
+  border-color: #fecdd3;
+}
